@@ -47,6 +47,7 @@ The Action runs weekdays three times a day: ~9:45am ET (market open), ~12:30pm E
 ## What it shows
 
 - **Header label**: which of the day's three updates this is — "Market Open", "Midday", or "Market Close" — plus the date and UTC time
+- **Device battery/wifi (optional)**: this device's real battery % and wifi signal, shown in the header on every refresh — see "Optional: show this device's battery/wifi in the header" in [`docker/README.md`](docker/) for setup (works for the GitHub Actions version too, via `TRMNL_ACCOUNT_API_KEY` / `DEVICE_FRIENDLY_ID` secrets)
 - **Trend**: S&P 500, Dow Jones, Nasdaq, and JPMorgan (JPM) — each with both 1-day and 5-day (trading week) price, % change, and direction
 - **Trend summary**: a rule-based one-line read for *each* of the 4 instruments (e.g. "Dow Jones dipped today despite a stronger week") computed from the real 1-day vs. 5-day direction — not AI-generated, just plain comparison logic
 - **Market news**: up to four real headlines pulled from financial news feeds — the top two also show a short real excerpt from the article (when the source feed provides one), for more context than a bare headline

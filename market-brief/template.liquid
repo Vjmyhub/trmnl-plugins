@@ -3,7 +3,7 @@
   <!-- Header -->
   <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; border-bottom: 3px solid #000; padding-bottom: 6px;">
     <div style="font-size: 22px; font-weight: 800; letter-spacing: -0.5px;">📈 Daily Brief <span style="font-size: 13px; font-weight: 700; color: #666;">· {{ period | default: "Update" }}</span></div>
-    <div style="font-size: 11px; color: #666; text-align: right;">{{ date }}<br>{{ time }}</div>
+    <div style="font-size: 11px; color: #666; text-align: right;">{{ date }}<br>{{ time }}{% if device_status and device_status != "" %}<br><span style="font-weight: 700; color: #000;">{{ device_status }}</span>{% endif %}</div>
   </div>
 
   <!-- Brief message -->

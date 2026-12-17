@@ -1,5 +1,6 @@
 name: Market Brief — Daily Push
 # Requires one repo secret: MARKET_BRIEF_WEBHOOK_URL (TRMNL)
+# Optional secrets: TRMNL_ACCOUNT_API_KEY, DEVICE_FRIENDLY_ID (device battery/wifi in header)
 
 on:
   workflow_dispatch:
@@ -201,6 +202,48 @@ jobs:
           echo "$WHY4" >> "$GITHUB_OUTPUT"
           echo "EOF" >> "$GITHUB_OUTPUT"
 
+      - name: Fetch device battery/wifi status (optional)
+        id: device
+        env:
+          TRMNL_ACCOUNT_API_KEY: ${{ secrets.TRMNL_ACCOUNT_API_KEY }}
+          DEVICE_FRIENDLY_ID: ${{ secrets.DEVICE_FRIENDLY_ID }}
+        run: |
+          set +e
+          DEVICE_STATUS=""
+
+          if [ -n "$TRMNL_ACCOUNT_API_KEY" ]; then
+            DEVICES_RESPONSE=$(curl -s -H "Authorization: Bearer ${TRMNL_ACCOUNT_API_KEY}" "https://trmnl.com/api/devices")
+
+            if [ -n "$DEVICE_FRIENDLY_ID" ]; then
+              DEVICE_JSON=$(echo "$DEVICES_RESPONSE" | jq -c --arg fid "$DEVICE_FRIENDLY_ID" '.data[]? | select(.friendly_id == $fid)' 2>/dev/null)
+            else
+              DEVICE_JSON=$(echo "$DEVICES_RESPONSE" | jq -c '.data[0]? // empty' 2>/dev/null)
+            fi
+
+            if [ -n "$DEVICE_JSON" ]; then
+              DEVICE_BATTERY_PCT=$(echo "$DEVICE_JSON" | jq -r '.percent_charged // empty' 2>/dev/null)
+              DEVICE_RSSI=$(echo "$DEVICE_JSON" | jq -r '.rssi // empty' 2>/dev/null)
+
+              if [ -n "$DEVICE_BATTERY_PCT" ]; then
+                DEVICE_BATTERY_PCT=$(awk -v v="$DEVICE_BATTERY_PCT" 'BEGIN{printf "%.0f", v}')
+                DEVICE_STATUS="🔋 ${DEVICE_BATTERY_PCT}%"
+              fi
+              if [ -n "$DEVICE_RSSI" ]; then
+                if [ -n "$DEVICE_STATUS" ]; then
+                  DEVICE_STATUS="${DEVICE_STATUS}  ·  📶 ${DEVICE_RSSI}dBm"
+                else
+                  DEVICE_STATUS="📶 ${DEVICE_RSSI}dBm"
+                fi
+              fi
+            else
+              echo "::warning::Could not find a matching device in the account API response"
+            fi
+          fi
+
+          echo "status<<EOF" >> "$GITHUB_OUTPUT"
+          echo "$DEVICE_STATUS" >> "$GITHUB_OUTPUT"
+          echo "EOF" >> "$GITHUB_OUTPUT"
+
       - name: Push to TRMNL
         env:
           TRMNL_WEBHOOK_URL: ${{ secrets.MARKET_BRIEF_WEBHOOK_URL }}
@@ -232,6 +275,7 @@ jobs:
           WHY2_DESC: ${{ steps.reason.outputs.why2_desc }}
           WHY3: ${{ steps.reason.outputs.why3 }}
           WHY4: ${{ steps.reason.outputs.why4 }}
+          DEVICE_STATUS: ${{ steps.device.outputs.status }}
         run: |
           set +e
           DATE=$(date -u '+%b %d, %Y')
@@ -270,6 +314,7 @@ jobs:
             --arg date "$DATE" \
             --arg time "$TIME" \
             --arg period "$PERIOD" \
+            --arg device_status "$DEVICE_STATUS" \
             --arg brief "$BRIEF" \
             --arg why1 "$WHY1" \
             --arg why1_desc "$WHY1_DESC" \
@@ -306,6 +351,7 @@ jobs:
               date: $date,
               time: $time,
               period: $period,
+              device_status: $device_status,
               brief: $brief,
               why1: $why1,
               why1_desc: $why1_desc,

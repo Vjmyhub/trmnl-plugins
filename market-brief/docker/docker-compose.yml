@@ -6,5 +6,7 @@ services:
     init: true
     environment:
       - MARKET_BRIEF_WEBHOOK_URL=${MARKET_BRIEF_WEBHOOK_URL:?set this in .env}
+      - TRMNL_ACCOUNT_API_KEY=${TRMNL_ACCOUNT_API_KEY:-}
+      - DEVICE_FRIENDLY_ID=${DEVICE_FRIENDLY_ID:-}
     volumes:
       - ./logs:/var/log

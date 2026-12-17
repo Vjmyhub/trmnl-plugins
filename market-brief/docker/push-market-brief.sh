@@ -4,6 +4,7 @@
 #
 # Requires: bash, curl, jq, awk, python3
 # Requires env var: MARKET_BRIEF_WEBHOOK_URL
+# Optional env vars: TRMNL_ACCOUNT_API_KEY, DEVICE_FRIENDLY_ID (see step 6 below)
 
 set -u
 set +e
@@ -169,7 +170,51 @@ if [ -z "$WHY1" ]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 5. Build trend summaries and push to TRMNL
+# 5. Fetch this device's own battery/wifi status (optional)
+#
+# Requires TRMNL_ACCOUNT_API_KEY — a `trmnl_...` account-level API key from
+# trmnl.com -> Account -> Developer -> "New account API key". If this isn't
+# set, this whole step is skipped and the display simply won't show a
+# battery/wifi line, same as before this feature existed.
+#
+# If your account has more than one TRMNL device, set DEVICE_FRIENDLY_ID to
+# the specific device's friendly ID (shown on trmnl.com under that device's
+# settings) to pick the right one; otherwise the first device returned by
+# the API is used.
+# ---------------------------------------------------------------------------
+DEVICE_STATUS=""
+if [ -n "${TRMNL_ACCOUNT_API_KEY:-}" ]; then
+  log "Fetching device battery/wifi status..."
+  DEVICES_RESPONSE=$(curl -s -H "Authorization: Bearer ${TRMNL_ACCOUNT_API_KEY}" "https://trmnl.com/api/devices")
+
+  if [ -n "${DEVICE_FRIENDLY_ID:-}" ]; then
+    DEVICE_JSON=$(echo "$DEVICES_RESPONSE" | jq -c --arg fid "$DEVICE_FRIENDLY_ID" '.data[]? | select(.friendly_id == $fid)' 2>/dev/null)
+  else
+    DEVICE_JSON=$(echo "$DEVICES_RESPONSE" | jq -c '.data[0]? // empty' 2>/dev/null)
+  fi
+
+  if [ -n "$DEVICE_JSON" ]; then
+    DEVICE_BATTERY_PCT=$(echo "$DEVICE_JSON" | jq -r '.percent_charged // empty' 2>/dev/null)
+    DEVICE_RSSI=$(echo "$DEVICE_JSON" | jq -r '.rssi // empty' 2>/dev/null)
+
+    if [ -n "$DEVICE_BATTERY_PCT" ]; then
+      DEVICE_BATTERY_PCT=$(awk -v v="$DEVICE_BATTERY_PCT" 'BEGIN{printf "%.0f", v}')
+      DEVICE_STATUS="🔋 ${DEVICE_BATTERY_PCT}%"
+    fi
+    if [ -n "$DEVICE_RSSI" ]; then
+      if [ -n "$DEVICE_STATUS" ]; then
+        DEVICE_STATUS="${DEVICE_STATUS}  ·  📶 ${DEVICE_RSSI}dBm"
+      else
+        DEVICE_STATUS="📶 ${DEVICE_RSSI}dBm"
+      fi
+    fi
+  else
+    log "WARNING: could not find a matching device in the account API response"
+  fi
+fi
+
+# ---------------------------------------------------------------------------
+# 6. Build trend summaries and push to TRMNL
 # ---------------------------------------------------------------------------
 DATE=$(date -u '+%b %d, %Y')
 TIME=$(date -u '+%I:%M %p UTC')
@@ -206,6 +251,7 @@ PAYLOAD=$(jq -n \
   --arg date "$DATE" \
   --arg time "$TIME" \
   --arg period "$PERIOD" \
+  --arg device_status "$DEVICE_STATUS" \
   --arg brief "$BRIEF" \
   --arg why1 "$WHY1" \
   --arg why1_desc "$WHY1_DESC" \
@@ -242,6 +288,7 @@ PAYLOAD=$(jq -n \
     date: $date,
     time: $time,
     period: $period,
+    device_status: $device_status,
     brief: $brief,
     why1: $why1,
     why1_desc: $why1_desc,

@@ -48,6 +48,16 @@ if [ ! -f .env ]; then
       exit 1
     fi
     echo "MARKET_BRIEF_WEBHOOK_URL=$WEBHOOK_URL" > .env
+
+    echo
+    read -rp "Optional: account API key (trmnl_...) to show battery/wifi in the header — leave blank to skip: " ACCOUNT_KEY
+    if [ -n "$ACCOUNT_KEY" ]; then
+      echo "TRMNL_ACCOUNT_API_KEY=$ACCOUNT_KEY" >> .env
+      read -rp "Optional: specific device's friendly ID, if you have more than one device — leave blank to use the first one: " FRIENDLY_ID
+      if [ -n "$FRIENDLY_ID" ]; then
+        echo "DEVICE_FRIENDLY_ID=$FRIENDLY_ID" >> .env
+      fi
+    fi
     echo "Wrote .env"
   else
     echo "ERROR: .env is missing and this isn't an interactive terminal." >&2

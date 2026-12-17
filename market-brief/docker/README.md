@@ -91,6 +91,37 @@ which the crontab sources (`. /app/env.sh;`) before running the script each
 time. If you add more env vars the script needs, add them to the `grep -E`
 pattern in `entrypoint.sh` too.
 
+## Optional: show this device's battery/wifi in the header
+
+TRMNL doesn't have a platform-wide status bar that works across every
+plugin — but you can bake this specific device's real battery % and wifi
+signal into Market Brief's own header, so it shows up every time this
+screen refreshes.
+
+To enable it, add to your `.env` (or re-run `./deploy.sh` against a fresh
+`.env` and it'll prompt you for these):
+
+```
+TRMNL_ACCOUNT_API_KEY=trmnl_xxxxxxxxxxxxxxxx
+# Only needed if your account has more than one TRMNL device:
+DEVICE_FRIENDLY_ID=XXXXXX
+```
+
+Get the account API key from **trmnl.com → Account → Developer → "New
+account API key"** (NOT the per-device "Device API Key" — that's for a
+different purpose). `DEVICE_FRIENDLY_ID` is optional and only needed to
+pick a specific device if your account has more than one; find it under
+that device's own settings page on trmnl.com.
+
+This is purely additive: if these aren't set, the script behaves exactly
+as before — the header simply doesn't show a battery/wifi line, no errors.
+After changing `.env`, apply it with:
+
+```bash
+docker compose up -d --build
+docker compose exec market-brief sh -c '. /app/env.sh; /app/push-market-brief.sh'
+```
+
 ## Status: verified working on a Raspberry Pi
 
 This has been deployed and tested end-to-end on a real Raspberry Pi: built
